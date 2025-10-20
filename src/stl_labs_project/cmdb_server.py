@@ -124,16 +124,16 @@ def root():
     }
 
 
-@app.post("/ingest", status_code=status.HTTP_201_CREATED)
-def ingest_data(data_type: DataType = Query(...), items: List[Dict[str, Any]] = None):
+@app.post("/ingest/{data_type}", status_code=status.HTTP_201_CREATED)
+def ingest_data(data_type: str, items: List[Dict[str, Any]] = None):
     """
     Single endpoint with Union of Pydantic models
     FastAPI will attempt to validate against all models in the Union.
     Usage:
-    POST /ingest?data_type=hardware
+    POST /ingest/hardware
     Body: [{"device_id":"C-19283","hostname":"laptop-jdoe","assigned_to":"John D.","os":"macos","ip_address":"10.10.22.5","last_checkin":"2024-06-12T14:30:00Z","location":"New York HQ","encryption_status":"FileVault Enabled","status":"active"}]
 
-    POST /data?data_type=okta
+    POST /data/okta
     Body: [{"user_id":"u_110","name":"Jane Doe","email":"jane.d@example.com","groups":["Engineering","Admins"],"apps":["GitHub","Slack","Salesforce"],"mfa_enabled":"true","last_login":"2024-07-15T10:03:00Z","status":"ACTIVE"}]
     """
 

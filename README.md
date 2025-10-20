@@ -40,9 +40,7 @@ using Claude.
   Therefore here I have assumed that there isn't a need to robust support for complex joins.
   * Storing data in the document DB make sure that if in the future the format of raw logs changes then we don't have to
     worry about DB migration etc.
-* API: In the ``POST /ingest`` API I have used query parameter to handle the data for different types. I dediced agasint
-  using path parameters since the APIs will explde in number depending on the data type, and it will not scale. Having
-  multiple API endpoints depending on the data type will make this like API versioning very hard in production
+* API: In the ``POST /ingest`` API I have used path parameter to handle the data for different types.
 * Mongo DB MCP server: I used the Mogo DB MCP server to handle natural language queries rather then making Claude API call
   with the query to get the corresponding DB query and then fetch the results because I can use tools and the Claude can use
   tools in loop to get answers that are better.
@@ -50,7 +48,7 @@ using Claude.
 ### Request Flow
 * When the user makes a ``POST /ingest`` call, we first take the raw data payload and validate that it is according to 
 the structure expected for the given data type. In order to not have a different API end point for each data type, I used
-query parameters in the API. Once the data is validated according to its type , we first commit it the DB. Here I am using
+path parameters in the API. Once the data is validated according to its type , we first commit it the DB. Here I am using
 Mongo DB. I have used Pydantic to define the data models for both the raw data and the normalized data. Once the raw data
 is stored in the DB, I use Claude to normalize the data by sending the raw data and the normalized schema. Normalizing with
 Claude can be error-prone, and we may not get any meaningful result. In order to mitigate this I am running claude in a
@@ -83,13 +81,13 @@ I have used Claude Sonnet 4 from Anthropic to do the following
 ```
 Ingesting hardware data
 
-curl -X POST "http://localhost:8000/ingest?data_type=hardware" -H "Content-Type: application/json" -d '[{"device_id":"C-19283","hostname":"laptop-jdoe","assigned_to":"John D.","os":"macos","ip_address":"10.10.22.5","last_checkin":"2024-06-12T14:30:00Z","location":"New York HQ","encryption_status":"FileVault Enabled","status":"active"}, {"device_id":"C-87412","hostname":"laptop-mlee","assigned_to":"Michelle Lee","os":"Windows 10 Pro","ip_address":"10.10.22.11","last_checkin":"2024-07-10T11:05:00Z","location":"London Office","encryption_status":"BitLocker Enabled","status":"active"}]'
+curl -X POST "http://localhost:8000/ingest/hardware" -H "Content-Type: application/json" -d '[{"device_id":"C-19283","hostname":"laptop-jdoe","assigned_to":"John D.","os":"macos","ip_address":"10.10.22.5","last_checkin":"2024-06-12T14:30:00Z","location":"New York HQ","encryption_status":"FileVault Enabled","status":"active"}, {"device_id":"C-87412","hostname":"laptop-mlee","assigned_to":"Michelle Lee","os":"Windows 10 Pro","ip_address":"10.10.22.11","last_checkin":"2024-07-10T11:05:00Z","location":"London Office","encryption_status":"BitLocker Enabled","status":"active"}]'
 
 Response: "Successfully inserted raw data [{'device_id': 'C-19283', 'hostname': 'laptop-jdoe', 'assigned_to': 'John D.', 'os': 'macos', 'ip_address': '10.10.22.5', 'last_checkin': '2024-06-12T14:30:00Z', 'location': 'New York HQ', 'encryption_status': 'FileVault Enabled', 'status': 'active'}, {'device_id': 'C-87412', 'hostname': 'laptop-mlee', 'assigned_to': 'Michelle Lee', 'os': 'Windows 10 Pro', 'ip_address': '10.10.22.11', 'last_checkin': '2024-07-10T11:05:00Z', 'location': 'London Office', 'encryption_status': 'BitLocker Enabled', 'status': 'active'}] with its normalized version [{'ci_type': 'device', 'ci_id': 'C-19283', 'hostname': 'laptop-jdoe', 'ip_address': '10.10.22.5', 'os': 'macOS', 'assigned_user': 'John D.', 'location': 'New York HQ', 'encryption': True, 'status': 'active', '_id': ObjectId('68f507c42a8f69a652338503')}]"
 
 Ingesting Okta data
 
-curl -X POST "http://localhost:8000/ingest?data_type=okta" -H "Content-Type: application/json" -d '[{"user_id":"u_110","name":"Jane Doe","email":"jane.d@example.com","groups":["Engineering","Admins"],"apps":["GitHub","Slack","Salesforce"],"mfa_enabled":true,"last_login":"2024-07-15T10:03:00Z","status":"ACTIVE"}, {"user_id":"u_235","name":"Carlos S.","email":"c.santos@example.com","groups":["HR"],"apps":["Workday"],"mfa_enabled":false,"last_login":"2024-06-21T08:41:00Z","status":"ACTIVE"}]'
+curl -X POST "http://localhost:8000/ingest/okta" -H "Content-Type: application/json" -d '[{"user_id":"u_110","name":"Jane Doe","email":"jane.d@example.com","groups":["Engineering","Admins"],"apps":["GitHub","Slack","Salesforce"],"mfa_enabled":true,"last_login":"2024-07-15T10:03:00Z","status":"ACTIVE"}, {"user_id":"u_235","name":"Carlos S.","email":"c.santos@example.com","groups":["HR"],"apps":["Workday"],"mfa_enabled":false,"last_login":"2024-06-21T08:41:00Z","status":"ACTIVE"}]'
 
 Response : "Successfully inserted raw data [{'user_id': 'u_110', 'name': 'Jane Doe', 'email': 'jane.d@example.com', 'groups': ['Engineering', 'Admins'], 'apps': ['GitHub', 'Slack', 'Salesforce'], 'mfa_enabled': True, 'last_login': '2024-07-15T10:03:00Z', 'status': 'ACTIVE'}, {'user_id': 'u_235', 'name': 'Carlos S.', 'email': 'c.santos@example.com', 'groups': ['HR'], 'apps': ['Workday'], 'mfa_enabled': False, 'last_login': '2024-06-21T08:41:00Z', 'status': 'ACTIVE'}] with its normalized version [{'ci_type': 'user', 'ci_id': 'u_110', 'name': 'Jane Doe', 'email': 'jane.d@example.com', 'apps': ['GitHub', 'Slack', 'Salesforce'], 'mfa_enabled': True, 'last_login': '2024-07-15T10:03:00Z', 'status': 'active', '_id': ObjectId('68f507862a8f69a652338501')}]
 ```
